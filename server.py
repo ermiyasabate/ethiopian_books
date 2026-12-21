@@ -4,7 +4,7 @@ Run this on your PC, add books in admin.html, then publish with publish.bat.
 Everything is saved as plain files so GitHub Pages can serve them:
   data/books.json   the catalog
   covers/*.jpg      the cover images"""
-import base64, json, os, re, shutil, sqlite3, threading, webbrowser
+import base64, csv, io, json, os, re, shutil, sqlite3, threading, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, unquote
 
@@ -63,12 +63,11 @@ def drop_covers(bid, keep=None):
             if fn.startswith('%d-' % bid) and fn.lower().endswith('.jpg') and fn != keep:
                 os.remove(os.path.join(COVERS, fn))
 
-def save_book(d):
+def apply(books, d):
     title = str(d.get('title') or '').strip()
     author = str(d.get('author') or '').strip()
     if not title or not author:
         raise ValueError('Book title and author name are required')
-    books = load()
     bid = to_num(d.get('id'), int)
     b = next((x for x in books if x['id'] == bid), None) if bid else None
     if b is None:
@@ -91,8 +90,58 @@ def save_book(d):
             fh.write(raw)
         b['cover_file'] = name
         drop_covers(b['id'], name)
+    return b
+
+def save_book(d):
+    books = load()
+    b = apply(books, d)
     write(books)
     return b['id']
+
+COLS = ['title', 'author', 'year', 'pages', 'genre', 'language', 'rating', 'description', 'author_bio', 'cover']
+
+def export_csv(template=False):
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(COLS)
+    if template:
+        w.writerow(['Fiker Eske Mekaber', 'Haddis Alemayehu', '1958', 400, 'Novel', 'Amharic', 4.5,
+                    'A classic Ethiopian love story.', 'Haddis Alemayehu was an Ethiopian novelist and diplomat.', 'fiker.jpg'])
+    else:
+        for b in load():
+            w.writerow([b.get(k) if b.get(k) is not None else '' for k in COLS[:-1]] + [b.get('cover_file') or ''])
+    return ('\ufeff' + out.getvalue()).encode('utf-8')      # BOM so Excel reads Amharic correctly
+
+def import_csv(raw):
+    try:
+        text = raw.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        text = raw.decode('cp1252')
+    lines = text.splitlines()
+    if not lines:
+        raise ValueError('The file is empty')
+    rd = csv.DictReader(io.StringIO(text), delimiter=max(',;\t', key=lines[0].count))
+    rd.fieldnames = [(f or '').strip().lower() for f in (rd.fieldnames or [])]
+    if 'title' not in rd.fieldnames or 'author' not in rd.fieldnames:
+        raise ValueError('The CSV needs "title" and "author" columns. Download the blank template to see the format.')
+    books = load()
+    made = upd = skip = 0
+    for row in rd:
+        row = {k: (v or '').strip() for k, v in row.items() if k}
+        if not row.get('title') or not row.get('author'):
+            skip += 1
+            continue
+        ex = next((b for b in books if b['title'].lower() == row['title'].lower() and b['author'].lower() == row['author'].lower()), None)
+        row['id'] = ex['id'] if ex else None
+        row['rating'] = row.get('rating', '').replace(',', '.')
+        b = apply(books, row)
+        cv = os.path.basename(row.get('cover', ''))
+        if cv and os.path.isfile(os.path.join(COVERS, cv)):
+            b['cover_file'] = cv
+        if ex: upd += 1
+        else: made += 1
+    write(books)
+    return {'created': made, 'updated': upd, 'skipped': skip}
 
 def delete_book(bid):
     write([x for x in load() if x['id'] != bid])
@@ -102,11 +151,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def reply(self, code, body, ctype='application/json'):
+    def reply(self, code, body, ctype='application/json', extra=None):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -123,6 +174,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, fh.read(), 'text/html; charset=utf-8')
         if p == '/data/books.json':
             return self.reply(200, json.dumps(load(), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+        if p == '/api/export.csv':
+            tpl = 'template' in urlparse(self.path).query
+            return self.reply(200, export_csv(tpl), 'text/csv; charset=utf-8',
+                              {'Content-Disposition': 'attachment; filename="%s"' % ('books-template.csv' if tpl else 'books.csv')})
         if p.startswith('/covers/'):
             fn = os.path.basename(unquote(p[len('/covers/'):]))
             path = os.path.join(COVERS, fn)
@@ -132,13 +187,15 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, b'Not found', 'text/plain')
 
     def do_POST(self):
-        if urlparse(self.path).path != '/api/books':
+        p = urlparse(self.path).path
+        if p not in ('/api/books', '/api/import'):
             return self.reply(404, b'')
         try:
             n = int(self.headers.get('Content-Length') or 0)
             if n > 25_000_000:
                 raise ValueError('Request too large')
-            self.js(200, {'id': save_book(json.loads(self.rfile.read(n)))})
+            raw = self.rfile.read(n)
+            self.js(200, import_csv(raw) if p == '/api/import' else {'id': save_book(json.loads(raw))})
         except Exception as e:
             self.js(400, {'error': str(e)})
 
