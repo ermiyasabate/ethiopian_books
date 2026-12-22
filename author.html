@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Author | Ethiopian Library</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="tilet"></div>
+<div class="top"><a href="./">&larr; Library</a><a id="edit" href="admin.html" hidden>Edit in admin</a></div>
+<main class="page" id="app"><p class="empty">Loading...</p></main>
+<script src="site.js"></script>
+<script>
+(async()=>{
+  await loadAll();
+  const name=params.get('name')||'',list=books.filter(b=>b.author===name).sort((a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0)||a.title.localeCompare(b.title,'am'));
+  if(!list.length&&!authors[name]){$('app').innerHTML='<p class="empty">Author not found. <a href="./">Back to the library</a></p>';return}
+  document.title=name+' | Ethiopian Library';
+  if(LOCAL)$('edit').hidden=false;
+  const uniq=k=>[...new Set(list.map(b=>b[k]).filter(Boolean))];
+  const chips=[`${list.length} book${list.length==1?'':'s'}`,...uniq('language'),...uniq('genre')].map(x=>`<span>${esc(x)}</span>`).join('');
+  $('app').innerHTML=`<div class="cols"><div class="av" style="background:${bg(name)}">${avatar(name)}</div><div>
+    <div class="kick">Author</div><h1>${esc(name)}</h1><div class="meta">${chips}</div>
+    <p class="lead">${esc(bio(name))||'No biography yet.'}</p></div></div>
+    <h2>Books by ${esc(name)}</h2>${list.length?`<div class="grid">${list.map(card).join('')}</div>`:'<p class="empty">No books added yet.</p>'}`;
+})();
+</script>
+</body>
+</html>

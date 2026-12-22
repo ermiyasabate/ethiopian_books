@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book | Ethiopian Library</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="tilet"></div>
+<div class="top"><a href="./">&larr; Library</a><a id="edit" hidden>Manage notes</a></div>
+<main class="page" id="app"><p class="empty">Loading...</p></main>
+<script src="site.js"></script>
+<script>
+(async()=>{
+  await loadAll();
+  const b=books.find(x=>x.id==params.get('id'));
+  if(!b){$('app').innerHTML='<p class="empty">Book not found. <a href="./">Back to the library</a></p>';return}
+  document.title=b.title+' | Ethiopian Library';
+  if(LOCAL){$('edit').hidden=false;$('edit').href='notes.html?id='+b.id}
+  const more=books.filter(x=>x.author===b.author&&x.id!==b.id),ab=bio(b.author);
+  const chips=[b.year,b.language,b.pages?b.pages+' pages':''].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('');
+  $('app').innerHTML=`<div class="cols">${cover(b)}<div>
+    <div class="kick">${esc(b.genre||'Book')}</div><h1>${esc(b.title)}</h1>
+    <p>by <a href="${authorLink(b.author)}"><strong>${esc(b.author)}</strong></a></p>
+    <div class="meta">${chips}</div><p class="lead">${esc(b.description)||'No description yet.'}</p></div></div>
+    ${(b.notes||[]).length?`<h2>My notes</h2><ol class="notes">${b.notes.map(noteItem).join('')}</ol>`:''}
+    <h2>About the author</h2>
+    <a class="acard" href="${authorLink(b.author)}"><div class="av" style="background:${bg(b.author)}">${avatar(b.author)}</div>
+      <div><b>${esc(b.author)}</b><p>${esc(ab.length>220?ab.slice(0,220)+'...':ab)||'No biography yet.'}</p><u>View author page</u></div></a>
+    ${more.length?`<h2>More by ${esc(b.author)}</h2><div class="grid">${more.map(card).join('')}</div>`:''}`;
+})();
+</script>
+</body>
+</html>

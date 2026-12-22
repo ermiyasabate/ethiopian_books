@@ -1,0 +1,51 @@
+:root{--bg:#0f1225;--card:#171c38;--line:#2a3159;--text:#f3ecda;--mute:#a2a8c6;--gold:#f2b632;--red:#e4572e;--green:#2fa36b;--serif:Nyala,'Noto Serif Ethiopic','Iowan Old Style',Georgia,serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(900px 500px at 85% 0,#232358 0,transparent 70%) no-repeat,var(--bg);color:var(--text);font:16px/1.6 system-ui,'Segoe UI',Roboto,sans-serif}
+a{color:var(--gold)}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.tilet{height:10px;background:repeating-linear-gradient(90deg,var(--green) 0 24px,var(--gold) 24px 48px,var(--red) 48px 72px,transparent 72px 80px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 6vw;font-weight:600}
+.top a{text-decoration:none;border:1px solid var(--gold);padding:6px 14px;border-radius:99px;font-size:14px}
+main.page{padding:20px 6vw 80px;max-width:1100px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,58px)/1.08 var(--serif);margin:8px 0}
+h2{font:700 24px var(--serif);color:var(--gold);margin:40px 0 14px}
+.kick{color:var(--gold);letter-spacing:.18em;text-transform:uppercase;font-size:13px;font-weight:700}
+.cols{display:grid;grid-template-columns:260px minmax(0,1fr);gap:44px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:1fr;gap:26px}.cols .cv{max-width:220px}}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.meta span{border:1px solid var(--line);border-radius:99px;padding:3px 14px;font-size:14px;color:var(--mute)}
+.lead{white-space:pre-line;font-size:18px;color:#ddd6c3;max-width:68ch}
+.empty{color:var(--mute);padding:30px 0}
+.cv{aspect-ratio:2/3;border-radius:3px 8px 8px 3px;overflow:hidden;background:var(--card);box-shadow:0 14px 30px rgba(0,0,0,.45);border-left:6px solid rgba(0,0,0,.35)}
+.cv img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:#fff;font:700 20px/1.2 var(--serif);box-shadow:inset 0 0 0 7px rgba(255,255,255,.08)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:34px 24px}
+.book{all:unset;cursor:pointer;display:block}
+.book:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.book .cv{transition:transform .25s}
+.book:hover .cv{transform:translateY(-8px) rotate(-1deg)}
+.book h3{font:700 17px/1.3 var(--serif);margin:14px 0 2px}
+.book span{display:block;color:var(--mute);font-size:14px}
+.av{flex:none;width:62px;height:62px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font:700 28px var(--serif)}
+.av img{width:100%;height:100%;object-fit:cover}
+.cols .av{width:100%;height:auto;max-width:260px;aspect-ratio:1;font-size:100px}
+.acard{display:flex;gap:18px;align-items:center;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-decoration:none;color:inherit;max-width:720px;transition:border-color .25s}
+.acard:hover{border-color:var(--gold)}
+.acard .av{width:76px;height:76px}
+.acard p{margin:2px 0;color:var(--mute);white-space:pre-line}
+.acard u{color:var(--gold)}
+.notes{list-style:none;margin:0;padding:0;max-width:760px}
+.notes li{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:14px 18px;margin:10px 0}
+.notes .pg{margin-left:10px;font-size:13px;color:var(--gold);white-space:nowrap}
+.notes p{margin:6px 0 0;color:var(--mute);white-space:pre-line}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--card);color:var(--text)}
+textarea{min-height:90px;resize:vertical}
+button{font:inherit;cursor:pointer;border-radius:6px;padding:8px 16px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+button:disabled{opacity:.4;cursor:default}
+button.p{background:var(--gold);border-color:var(--gold);color:#1b1500;font-weight:700}
+button.d{border-color:var(--red);color:#ff9a7a}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:760px}
+.box input,.box textarea{background:var(--bg)}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}

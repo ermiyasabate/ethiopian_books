@@ -67,6 +67,18 @@ dialog::backdrop{background:rgba(5,7,20,.75)}
 .meta{color:var(--mute);margin:10px 0}
 .x{position:absolute;right:14px;top:8px;font-size:30px;background:none;border:0;cursor:pointer;color:var(--text)}
 footer{padding:30px 6vw;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+[hidden]{display:none!important}
+.pager{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:0 6vw 60px;color:var(--mute)}
+.pager button{font:inherit;min-width:42px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer}
+.pager button[aria-current=true]{background:var(--gold);border-color:var(--gold);color:#1b1500;font-weight:700}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}
+.notes{list-style:none;margin:0;padding:0}
+.notes li{border-left:3px solid var(--gold);padding:6px 0 6px 14px;margin:10px 0}
+.notes .pg{margin-left:10px;font-size:13px;color:var(--gold)}
+.notes p{margin:4px 0 0;color:var(--mute);white-space:pre-line}
+.ab{display:flex;gap:14px;align-items:flex-start}.ab .av{width:72px;height:72px}.ab p{margin:0;white-space:pre-line}
 @keyframes up{from{opacity:0;transform:translateY(14px)}}
 @media(max-width:780px){.hg{grid-template-columns:1fr;gap:34px;margin-top:40px}.dl{grid-template-columns:1fr}.dl .cv{max-width:190px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -90,63 +102,72 @@ footer{padding:30px 6vw;border-top:1px solid var(--line);color:var(--mute);font-
 <div class="bar" id="bar">
   <input id="q" type="search" placeholder="Search title, author or language" aria-label="Search">
   <select id="lang" aria-label="Language"></select>
+  <div class="tabs" id="sort" role="group" aria-label="Sort books by"><button data-s="name" aria-pressed="true">Name</button><button data-s="year" aria-pressed="false">Year</button><button data-s="author" aria-pressed="false">Author</button></div>
   <div class="tabs"><button id="tb" aria-pressed="true">Books</button><button id="ta" aria-pressed="false">Authors</button></div>
 </div>
 <div class="chips" id="chips"></div>
 <main id="out"></main>
+<nav class="pager" id="pager" aria-label="Pages"></nav>
 <footer>Ethiopian Library. A growing home for our books and writers.</footer>
-<dialog id="dlg"></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LOCAL=['localhost','127.0.0.1'].includes(location.hostname);
-let books=[],tab='books',genre='';
+const LOCAL=['localhost','127.0.0.1'].includes(location.hostname),PER=50;
+let books=[],authors={},tab='books',genre='',sort='name',page=1;
 const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
 const bg=s=>`linear-gradient(160deg,hsl(${hue(s)} 50% 32%),hsl(${(hue(s)+40)%360} 55% 18%))`;
 const cover=b=>`<div class="cv">${b.cover_file?`<img src="covers/${encodeURIComponent(b.cover_file)}" alt="Cover of ${esc(b.title)}" loading="lazy">`:`<div class="ph" style="background:${bg(b.title)}">${esc(b.title)}</div>`}</div>`;
-const stars=r=>r==null?'':'★'.repeat(Math.round(r))+'☆'.repeat(5-Math.round(r));
+const get=async u=>{try{return await (await fetch(u,{cache:'no-cache'})).json()}catch(e){return []}};
+const bio=a=>(authors[a]||{}).bio||(books.find(b=>b.author===a&&b.author_bio)||{}).author_bio||'';
+const avatar=a=>(authors[a]||{}).image?`<img src="authors/${encodeURIComponent(authors[a].image)}" alt="${esc(a)}">`:esc(a[0]);
+const cmp={name:(a,b)=>a.title.localeCompare(b.title,'am'),
+  year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0)||cmp.name(a,b),
+  author:(a,b)=>a.author.localeCompare(b.author,'am')||cmp.name(a,b)};
 async function load(){
-  try{books=await (await fetch('data/books.json',{cache:'no-cache'})).json()}catch(e){books=[]}
+  books=await get('data/books.json');authors={};(await get('data/authors.json')).forEach(a=>authors[a.name]=a);
   if(LOCAL)$('adm').hidden=false;
   const L=[...new Set(books.map(b=>b.language).filter(Boolean))].sort();
   $('lang').innerHTML='<option value="">All languages</option>'+L.map(l=>`<option>${esc(l)}</option>`).join('');
-  $('stats').innerHTML=[[books.length,'books'],[new Set(books.map(b=>b.author)).size,'authors'],[L.length,'languages']].map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('');
+  $('stats').innerHTML=[[books.length,'books'],[new Set([...books.map(b=>b.author),...Object.keys(authors)]).size,'authors'],[L.length,'languages']].map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('');
   const n=books[0];
-  $('spot').innerHTML=n?`<button class="spot" data-id="${n.id}">${cover(n)}<div><small>Newest addition</small><h2>${esc(n.title)}</h2><span>by ${esc(n.author)}</span></div></button>`:'';
+  $('spot').innerHTML=n?`<a class="spot" href="book.html?id=${n.id}">${cover(n)}<div><small>Newest addition</small><h2>${esc(n.title)}</h2><span>by ${esc(n.author)}</span></div></a>`:'';
   draw();
+}
+function pager(n){
+  const pc=Math.ceil(n/PER);if(pc<2){$('pager').innerHTML='';return}
+  const s=[...new Set([1,page-1,page,page+1,pc].filter(p=>p>=1&&p<=pc))].sort((a,b)=>a-b);
+  let h=`<button data-p="${page-1}" ${page==1?'disabled':''}>Previous</button>`,last=0;
+  s.forEach(p=>{if(p-last>1)h+='<span>…</span>';h+=`<button data-p="${p}" aria-current="${p==page}" aria-label="Page ${p}">${p}</button>`;last=p});
+  $('pager').innerHTML=h+`<button data-p="${page+1}" ${page==pc?'disabled':''}>Next</button>`;
 }
 function draw(){
   const q=$('q').value.toLowerCase().trim(),lg=$('lang').value;
   const genres=[...new Set(books.map(b=>b.genre).filter(Boolean))].sort();
   $('chips').innerHTML=tab==='books'&&genres.length?['',...genres].map(g=>`<button aria-pressed="${g===genre}" data-g="${esc(g)}">${g?esc(g):'All genres'}</button>`).join(''):'';
   $('tb').setAttribute('aria-pressed',tab==='books');$('ta').setAttribute('aria-pressed',tab==='authors');
-  const hit=books.filter(b=>(!genre||b.genre===genre)&&(!lg||b.language===lg)&&(!q||[b.title,b.author,b.language,b.genre].join(' ').toLowerCase().includes(q)));
-  if(!books.length){$('out').innerHTML=`<p class="empty">The shelf is empty. ${LOCAL?'<a href="admin.html">Add the first book</a> to start the library.':'Books will appear here soon.'}</p>`;return}
-  if(!hit.length){$('out').innerHTML='<p class="empty">No match. Try a shorter search or clear the filters.</p>';return}
+  $('sort').hidden=tab!=='books';[...$('sort').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===sort));
+  $('pager').innerHTML='';
+  const hit=books.filter(b=>(!genre||b.genre===genre)&&(!lg||b.language===lg)&&(!q||[b.title,b.author,b.language,b.genre,...(b.notes||[]).map(n=>n.title)].join(' ').toLowerCase().includes(q))).sort(cmp[sort]);
+  if(!books.length&&!Object.keys(authors).length){$('out').innerHTML=`<p class="empty">The shelf is empty. ${LOCAL?'<a href="admin.html">Add the first book</a> to start the library.':'Books will appear here soon.'}</p>`;return}
+  const m={};
+  if(tab==='authors'){hit.forEach(b=>(m[b.author]=m[b.author]||[]).push(b));
+    if(!genre&&!lg)Object.keys(authors).forEach(a=>{if(!m[a]&&(!q||a.toLowerCase().includes(q)))m[a]=[]})}
+  const list=tab==='books'?hit:Object.keys(m).sort((a,b)=>a.localeCompare(b,'am'));
+  if(!list.length){$('out').innerHTML='<p class="empty">No match. Try a shorter search or clear the filters.</p>';return}
+  page=Math.min(page,Math.ceil(list.length/PER));const part=list.slice((page-1)*PER,page*PER);
   if(tab==='books'){
-    $('out').innerHTML='<div class="grid">'+hit.map((b,i)=>`<button class="book" style="--i:${Math.min(i,20)}" data-id="${b.id}">${cover(b)}<h3>${esc(b.title)}</h3><span>${esc(b.author)}</span><i>${stars(b.rating)}</i></button>`).join('')+'</div>';
+    $('out').innerHTML='<div class="grid">'+part.map((b,i)=>`<a class="book" style="--i:${Math.min(i,20)}" href="book.html?id=${b.id}">${cover(b)}<h3>${esc(b.title)}</h3><span>${esc(b.author)}${b.year?', '+esc(b.year):''}</span></a>`).join('')+'</div>';
   }else{
-    const m={};hit.forEach(b=>(m[b.author]=m[b.author]||[]).push(b));
-    $('out').innerHTML='<div class="authors">'+Object.keys(m).sort().map((a,i)=>{const bio=m[a].map(b=>b.author_bio).find(Boolean)||'';
-      return `<button class="author" style="--i:${Math.min(i,20)}" data-a="${esc(a)}"><div class="av" style="background:${bg(a)}">${esc(a[0])}</div><div><b>${esc(a)}</b><small>${m[a].length} book${m[a].length>1?'s':''}</small><small>${esc(bio.slice(0,100))}</small></div></button>`}).join('')+'</div>';
+    $('out').innerHTML='<div class="authors">'+part.map((a,i)=>`<a class="author" style="--i:${Math.min(i,20)}" href="author.html?name=${encodeURIComponent(a)}"><div class="av" style="background:${bg(a)}">${avatar(a)}</div><div><b>${esc(a)}</b><small>${m[a].length} book${m[a].length==1?'':'s'}</small><small>${esc(bio(a).slice(0,100))}</small></div></a>`).join('')+'</div>';
   }
+  pager(list.length);
 }
-function show(id){
-  const b=books.find(x=>x.id==id),more=books.filter(x=>x.author===b.author&&x.id!==b.id);
-  $('dlg').innerHTML=`<button class="x" aria-label="Close" onclick="dlg.close()">×</button><div class="dl">${cover(b)}<div><h2>${esc(b.title)}</h2><div>by <strong>${esc(b.author)}</strong></div>
-  <div class="meta">${[b.year,b.language,b.genre,b.pages?b.pages+' pages':''].filter(Boolean).map(esc).join(', ')} <span style="color:var(--gold)">${stars(b.rating)}</span></div>
-  <p>${esc(b.description)||'No description yet.'}</p>${b.author_bio?`<h4>About ${esc(b.author)}</h4><p>${esc(b.author_bio)}</p>`:''}
-  ${more.length?`<h4>More by ${esc(b.author)}</h4><p>${more.map(x=>`<a href="#" data-id="${x.id}">${esc(x.title)}</a>`).join(', ')}</p>`:''}</div></div>`;
-  if(!$('dlg').open)$('dlg').showModal();
-}
-const jump=()=>scrollTo({top:$('bar').offsetTop,behavior:'smooth'});
-$('q').oninput=draw;$('lang').onchange=draw;
-$('tb').onclick=()=>{tab='books';draw()};$('ta').onclick=()=>{tab='authors';draw()};
-$('chips').onclick=e=>{const b=e.target.closest('[data-g]');if(b){genre=b.dataset.g;draw()}};
-$('spot').onclick=e=>{const b=e.target.closest('[data-id]');if(b)show(b.dataset.id)};
-$('out').onclick=e=>{const b=e.target.closest('.book'),a=e.target.closest('.author');
-  if(b)show(b.dataset.id);if(a){tab='books';genre='';$('lang').value='';$('q').value=a.dataset.a;draw()}};
-$('dlg').onclick=e=>{const l=e.target.closest('a[data-id]');if(l){e.preventDefault();show(l.dataset.id)}if(e.target===$('dlg'))$('dlg').close()};
+const go=()=>{page=1;draw()};
+$('q').oninput=go;$('lang').onchange=go;
+$('tb').onclick=()=>{tab='books';go()};$('ta').onclick=()=>{tab='authors';go()};
+$('sort').onclick=e=>{const b=e.target.closest('[data-s]');if(b){sort=b.dataset.s;go()}};
+$('chips').onclick=e=>{const b=e.target.closest('[data-g]');if(b){genre=b.dataset.g;go()}};
+$('pager').onclick=e=>{const b=e.target.closest('[data-p]');if(b&&!b.disabled){page=+b.dataset.p;draw();scrollTo({top:$('bar').offsetTop,behavior:'smooth'})}};
 load();
 </script>
 </body>

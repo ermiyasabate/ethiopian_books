@@ -11,23 +11,26 @@ from urllib.parse import urlparse, unquote
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, 'data', 'books.json')
 COVERS = os.path.join(BASE, 'covers')
+AUTH = os.path.join(BASE, 'data', 'authors.json')
+AUTHDIR = os.path.join(BASE, 'authors')
 OLD_DB = os.path.join(BASE, 'artwork', 'books.sqlite')     # from the first version
-PAGES = {'index.html', 'admin.html'}
-FIELDS = ('title', 'author', 'year', 'genre', 'language', 'description', 'author_bio')
+PAGES = {'index.html', 'admin.html', 'book.html', 'author.html', 'notes.html'}
+ASSETS = {'site.css': 'text/css; charset=utf-8', 'site.js': 'application/javascript; charset=utf-8'}
+FIELDS = ('title', 'author', 'year', 'genre', 'language', 'description')
 
-def load():
+def load(path=DATA):
     try:
-        with open(DATA, encoding='utf-8') as fh:
+        with open(path, encoding='utf-8') as fh:
             return json.load(fh)
     except (OSError, ValueError):
         return []
 
-def write(books):
-    os.makedirs(os.path.dirname(DATA), exist_ok=True)
-    tmp = DATA + '.tmp'
+def write(books, path=DATA):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump(books, fh, ensure_ascii=False, indent=2)
-    os.replace(tmp, DATA)
+    os.replace(tmp, path)
 
 def migrate():
     """One time: copy books and covers from the old SQLite version, if present."""
@@ -38,7 +41,7 @@ def migrate():
     books = []
     os.makedirs(COVERS, exist_ok=True)
     for r in c.execute('SELECT * FROM books ORDER BY id'):
-        b = {k: r[k] for k in ('id', 'title', 'author', 'year', 'genre', 'language', 'pages', 'rating', 'description', 'author_bio', 'cover_file')}
+        b = {k: r[k] for k in ('id', 'title', 'author', 'year', 'genre', 'language', 'pages', 'description', 'author_bio', 'cover_file')}
         src = os.path.join(BASE, 'artwork', b['cover_file'] or '')
         if b['cover_file'] and os.path.isfile(src):
             shutil.copy(src, os.path.join(COVERS, b['cover_file']))
@@ -63,6 +66,22 @@ def drop_covers(bid, keep=None):
             if fn.startswith('%d-' % bid) and fn.lower().endswith('.jpg') and fn != keep:
                 os.remove(os.path.join(COVERS, fn))
 
+def clean_notes(notes):
+    out = []
+    for n in notes or []:
+        t = str(n.get('title') or '').strip()
+        if t:
+            out.append({'title': t, 'page': str(n.get('page') or '').strip(), 'text': str(n.get('text') or '').strip()})
+    return out
+
+def save_notes(bid, notes):
+    books = load()
+    b = next((x for x in books if x['id'] == bid), None)
+    if b is None:
+        raise ValueError('Book not found')
+    b['notes'] = clean_notes(notes)
+    write(books)
+
 def apply(books, d):
     title = str(d.get('title') or '').strip()
     author = str(d.get('author') or '').strip()
@@ -77,8 +96,12 @@ def apply(books, d):
         b[k] = str(d.get(k) or '').strip()
     b['title'], b['author'] = title, author
     b['pages'] = to_num(d.get('pages'), int)
-    r = to_num(d.get('rating'), float)
-    b['rating'] = None if r is None else max(0.0, min(5.0, r))
+    b.pop('rating', None)
+    if 'author_bio' in d:
+        b['author_bio'] = str(d.get('author_bio') or '').strip()
+    if 'notes' in d:
+        b['notes'] = clean_notes(d['notes'])
+    b.setdefault('notes', [])
     img = d.get('image')
     if img:
         raw = base64.b64decode(img.split(',', 1)[1])
@@ -98,14 +121,14 @@ def save_book(d):
     write(books)
     return b['id']
 
-COLS = ['title', 'author', 'year', 'pages', 'genre', 'language', 'rating', 'description', 'author_bio', 'cover']
+COLS = ['title', 'author', 'year', 'pages', 'genre', 'language', 'description', 'author_bio', 'cover']
 
 def export_csv(template=False):
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(COLS)
     if template:
-        w.writerow(['Fiker Eske Mekaber', 'Haddis Alemayehu', '1958', 400, 'Novel', 'Amharic', 4.5,
+        w.writerow(['Fiker Eske Mekaber', 'Haddis Alemayehu', '1958', 400, 'Novel', 'Amharic',
                     'A classic Ethiopian love story.', 'Haddis Alemayehu was an Ethiopian novelist and diplomat.', 'fiker.jpg'])
     else:
         for b in load():
@@ -133,7 +156,6 @@ def import_csv(raw):
             continue
         ex = next((b for b in books if b['title'].lower() == row['title'].lower() and b['author'].lower() == row['author'].lower()), None)
         row['id'] = ex['id'] if ex else None
-        row['rating'] = row.get('rating', '').replace(',', '.')
         b = apply(books, row)
         cv = os.path.basename(row.get('cover', ''))
         if cv and os.path.isfile(os.path.join(COVERS, cv)):
@@ -142,6 +164,35 @@ def import_csv(raw):
         else: made += 1
     write(books)
     return {'created': made, 'updated': upd, 'skipped': skip}
+
+def save_author(d):
+    name = str(d.get('name') or '').strip()
+    if not name:
+        raise ValueError('Author name is required')
+    authors = load(AUTH)
+    a = next((x for x in authors if x['name'].lower() == name.lower()), None)
+    if a is None:
+        a = {'id': max([x['id'] for x in authors] + [0]) + 1, 'name': name, 'image': ''}
+        authors.append(a)
+    a['bio'] = str(d.get('bio') or '').strip()
+    img = d.get('image')
+    if img:
+        raw = base64.b64decode(img.split(',', 1)[1])
+        if not raw.startswith(b'\xff\xd8'):
+            raise ValueError('Image must be a JPEG')
+        os.makedirs(AUTHDIR, exist_ok=True)
+        a['image'] = '%d-%s.jpg' % (a['id'], slug(name) or 'author')
+        with open(os.path.join(AUTHDIR, a['image']), 'wb') as fh:
+            fh.write(raw)
+    write(authors, AUTH)
+    return a['id']
+
+def delete_author(aid):
+    write([x for x in load(AUTH) if x['id'] != aid], AUTH)
+    if os.path.isdir(AUTHDIR):
+        for fn in os.listdir(AUTHDIR):
+            if fn.startswith('%d-' % aid):
+                os.remove(os.path.join(AUTHDIR, fn))
 
 def delete_book(bid):
     write([x for x in load() if x['id'] != bid])
@@ -172,12 +223,23 @@ class Handler(BaseHTTPRequestHandler):
         if name in PAGES and os.path.isfile(os.path.join(BASE, name)):
             with open(os.path.join(BASE, name), 'rb') as fh:
                 return self.reply(200, fh.read(), 'text/html; charset=utf-8')
+        if name in ASSETS and os.path.isfile(os.path.join(BASE, name)):
+            with open(os.path.join(BASE, name), 'rb') as fh:
+                return self.reply(200, fh.read(), ASSETS[name])
         if p == '/data/books.json':
             return self.reply(200, json.dumps(load(), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
         if p == '/api/export.csv':
             tpl = 'template' in urlparse(self.path).query
             return self.reply(200, export_csv(tpl), 'text/csv; charset=utf-8',
                               {'Content-Disposition': 'attachment; filename="%s"' % ('books-template.csv' if tpl else 'books.csv')})
+        if p == '/data/authors.json':
+            return self.reply(200, json.dumps(load(AUTH), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+        if p.startswith('/authors/'):
+            fn = os.path.basename(unquote(p[len('/authors/'):]))
+            path = os.path.join(AUTHDIR, fn)
+            if fn.lower().endswith(('.jpg', '.jpeg')) and os.path.isfile(path):
+                with open(path, 'rb') as fh:
+                    return self.reply(200, fh.read(), 'image/jpeg')
         if p.startswith('/covers/'):
             fn = os.path.basename(unquote(p[len('/covers/'):]))
             path = os.path.join(COVERS, fn)
@@ -188,23 +250,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
-        if p not in ('/api/books', '/api/import'):
+        nm = re.fullmatch(r'/api/books/(\d+)/notes', p)
+        if not nm and p not in ('/api/books', '/api/import', '/api/authors'):
             return self.reply(404, b'')
         try:
             n = int(self.headers.get('Content-Length') or 0)
             if n > 25_000_000:
                 raise ValueError('Request too large')
             raw = self.rfile.read(n)
-            self.js(200, import_csv(raw) if p == '/api/import' else {'id': save_book(json.loads(raw))})
+            if nm:
+                save_notes(int(nm.group(1)), json.loads(raw).get('notes'))
+                return self.js(200, {'ok': True})
+            self.js(200, import_csv(raw) if p == '/api/import' else {'id': (save_author if p == '/api/authors' else save_book)(json.loads(raw))})
         except Exception as e:
             self.js(400, {'error': str(e)})
 
     def do_DELETE(self):
-        m = re.fullmatch(r'/api/books/(\d+)', urlparse(self.path).path)
+        m = re.fullmatch(r'/api/(books|authors)/(\d+)', urlparse(self.path).path)
         if not m:
             return self.reply(404, b'')
         try:
-            delete_book(int(m.group(1)))
+            (delete_book if m.group(1) == 'books' else delete_author)(int(m.group(2)))
             self.js(200, {'ok': True})
         except Exception as e:
             self.js(400, {'error': str(e)})

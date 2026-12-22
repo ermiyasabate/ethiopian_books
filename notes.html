@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manage notes</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="tilet"></div>
+<div class="top"><a href="admin.html">&larr; Back to admin</a><a id="view" href="./">View book page</a></div>
+<main class="page">
+  <div class="kick">Manage notes</div>
+  <h1 id="bt">Loading...</h1>
+  <p id="ba" class="lead"></p>
+  <div class="box">
+    <label for="nt">Note title *</label><input id="nt" placeholder="e.g. ምዕራፍ 1 - ቦጋለ መብራቱና ውድነሽ በጣሙ">
+    <label for="np">Page</label><input id="np" placeholder="e.g. 11-18">
+    <label for="nx">Description (optional)</label><textarea id="nx"></textarea>
+    <div class="acts"><button class="p" id="save">Add note</button><button id="cancel" hidden>Cancel</button><span id="msg" role="status" style="font-weight:600;color:var(--gold)"></span></div>
+  </div>
+  <h2>Notes</h2>
+  <ol class="notes" id="nl"></ol>
+</main>
+<script src="site.js"></script>
+<script>
+if(!LOCAL){document.body.innerHTML='<p style="padding:40px">Notes can be edited only on the computer that runs start.bat. <a href="./" style="color:#f2b632">Back to the library</a></p>';throw 0}
+let book,notes=[],edit=-1;
+const field=['nt','np','nx'];
+function clearForm(){edit=-1;field.forEach(f=>$(f).value='');$('save').textContent='Add note';$('cancel').hidden=true}
+function render(){
+  $('nl').innerHTML=notes.length?notes.map((n,i)=>`<li><b>${esc(n.title)}</b>${n.page?`<span class="pg">Page ${esc(n.page)}</span>`:''}${n.text?`<p>${esc(n.text)}</p>`:''}
+    <div class="acts"><button data-up="${i}" ${i?'':'disabled'} aria-label="Move up">&uarr;</button><button data-dn="${i}" ${i<notes.length-1?'':'disabled'} aria-label="Move down">&darr;</button><button data-ed="${i}">Edit</button><button class="d" data-rm="${i}">Delete</button></div></li>`).join(''):'<li class="empty">No notes yet. Add the first one above.</li>';
+}
+async function persist(ok){
+  const r=await fetch('/api/books/'+book.id+'/notes',{method:'POST',body:JSON.stringify({notes})}),j=await r.json();
+  $('msg').textContent=r.ok?ok:j.error;render();
+}
+$('save').onclick=()=>{
+  const t=$('nt').value.trim();if(!t){$('msg').textContent='Note title is required';return}
+  const n={title:t,page:$('np').value.trim(),text:$('nx').value.trim()};
+  if(edit<0)notes.push(n);else notes[edit]=n;
+  clearForm();persist('Saved');
+};
+$('cancel').onclick=()=>{clearForm();$('msg').textContent=''};
+$('nl').onclick=e=>{
+  const d=e.target.dataset;if(!d)return;
+  if(d.up!==undefined){const i=+d.up;[notes[i-1],notes[i]]=[notes[i],notes[i-1]];persist('Moved')}
+  if(d.dn!==undefined){const i=+d.dn;[notes[i+1],notes[i]]=[notes[i],notes[i+1]];persist('Moved')}
+  if(d.ed!==undefined){edit=+d.ed;const n=notes[edit];$('nt').value=n.title;$('np').value=n.page||'';$('nx').value=n.text||'';$('save').textContent='Save changes';$('cancel').hidden=false;scrollTo(0,0);$('nt').focus()}
+  if(d.rm!==undefined&&confirm('Delete this note?')){notes.splice(+d.rm,1);clearForm();persist('Deleted')}
+};
+(async()=>{
+  await loadAll();book=books.find(x=>x.id==params.get('id'));
+  if(!book){$('bt').textContent='Book not found';return}
+  $('bt').textContent=book.title;$('ba').textContent='by '+book.author;$('view').href='book.html?id='+book.id;
+  notes=book.notes||[];render();
+})();
+</script>
+</body>
+</html>
