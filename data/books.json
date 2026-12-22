@@ -1,7 +1,7 @@
 [
   {
     "id": 10,
-    "cover_file": "",
+    "cover_file": "10-book.jpg",
     "title": "ወንጀለኛው ዳኛ",
     "author": "ሀዲስ ዓለማየሁ",
     "year": "1975",
@@ -14,7 +14,7 @@
   },
   {
     "id": 9,
-    "cover_file": "",
+    "cover_file": "9-book.jpg",
     "title": "የልምዣት",
     "author": "ሀዲስ ዓለማየሁ",
     "year": "1970",
@@ -27,7 +27,7 @@
   },
   {
     "id": 8,
-    "cover_file": "",
+    "cover_file": "8-book.jpg",
     "title": "ፍቅር እስከ መቃብር",
     "author": "ሀዲስ ዓለማየሁ",
     "year": "1965",
@@ -40,7 +40,7 @@
   },
   {
     "id": 7,
-    "cover_file": "",
+    "cover_file": "7-book.jpg",
     "title": "ሀዲስ",
     "author": "በዓሉ ግርማ",
     "year": "1986",
@@ -53,7 +53,7 @@
   },
   {
     "id": 6,
-    "cover_file": "",
+    "cover_file": "6-book.jpg",
     "title": "የህሊና ደወል",
     "author": "በዓሉ ግርማ",
     "year": "1982",
@@ -66,7 +66,7 @@
   },
   {
     "id": 5,
-    "cover_file": "",
+    "cover_file": "5-book.jpg",
     "title": "የቀይ ኮከብ ጥሪ",
     "author": "በዓሉ ግርማ",
     "year": "1980",
@@ -79,7 +79,7 @@
   },
   {
     "id": 4,
-    "cover_file": "",
+    "cover_file": "4-book.jpg",
     "title": "ደራሲው",
     "author": "በዓሉ ግርማ",
     "year": "1970",
@@ -92,7 +92,7 @@
   },
   {
     "id": 3,
-    "cover_file": "",
+    "cover_file": "3-book.jpg",
     "title": "ኦሮማይ",
     "author": "በዓሉ ግርማ",
     "year": "1975",
@@ -105,7 +105,7 @@
   },
   {
     "id": 2,
-    "cover_file": "",
+    "cover_file": "2-book.jpg",
     "title": "ከአድማስ ባሻገር",
     "author": "በዓሉ ግርማ",
     "year": "1969",
