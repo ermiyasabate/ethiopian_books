@@ -1,5 +1,29 @@
 [
   {
+    "id": 12,
+    "cover_file": "12-book.jpg",
+    "title": "ግራጫ ቃጭሎች",
+    "author": "አዳም ረታ",
+    "year": "1997",
+    "genre": "ልብወለድ",
+    "language": "Amharic",
+    "description": "መዝገቡ ዱባለ የተሰኘውን ዋና ገጸ ባሕሪ ታሪክ የሚነግረን ይህ መጽሐፍ የአዳም የመጀመሪያ የረጅም ልቦለድ ሥራ ነው፡፡",
+    "pages": 454,
+    "notes": []
+  },
+  {
+    "id": 11,
+    "cover_file": "11-book.jpg",
+    "title": "ማሕሌት",
+    "author": "አዳም ረታ",
+    "year": "1981",
+    "genre": "ልብወለድ",
+    "language": "Amharic",
+    "description": "የአዳም የበኩር ሥራው የሆነው ይህ የአጫጭር ልቦለዶች ስብስብ 12 ታሪኮችን ያካትታል፡፡",
+    "pages": 255,
+    "notes": []
+  },
+  {
     "id": 10,
     "cover_file": "10-book.jpg",
     "title": "ወንጀለኛው ዳኛ",
